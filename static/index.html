@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>익명 질문함</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <h1>익명 질문함</h1>
+  <p class="sub">누가 보냈는지 아무도 모릅니다. 편하게 물어보세요.</p>
+
+  <div class="card">
+    <textarea id="content" rows="4" maxlength="500" placeholder="궁금한 걸 적어 주세요"></textarea>
+    <div class="row">
+      <span class="msg" id="msg"></span>
+      <span class="count"><span id="len">0</span>/500</span>
+      <button id="send">보내기</button>
+    </div>
+  </div>
+
+  <h2>답변된 질문</h2>
+  <div id="list"></div>
+</main>
+
+<script>
+// 이 화면(프론트엔드)은 직접 데이터를 갖고 있지 않습니다.
+// fetch()로 서버(백엔드)의 /api/... 주소에 요청해서 받아옵니다.
+const $ = (id) => document.getElementById(id);
+
+$("content").addEventListener("input", () => { $("len").textContent = $("content").value.length; });
+
+$("send").addEventListener("click", async () => {
+  const content = $("content").value.trim();
+  if (!content) return;
+  const res = await fetch("/api/questions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (res.ok) {
+    $("content").value = "";
+    $("len").textContent = 0;
+    $("msg").className = "msg";
+    $("msg").textContent = "보냈어요! 답변이 달리면 아래에 표시됩니다.";
+  } else {
+    $("msg").className = "msg err";
+    $("msg").textContent = "전송에 실패했어요.";
+  }
+});
+
+function card(item) {
+  const div = document.createElement("div");
+  div.className = "card";
+  const q = document.createElement("div"); q.className = "q"; q.textContent = item.content;
+  const a = document.createElement("div"); a.className = "a"; a.textContent = item.answer;
+  const m = document.createElement("div"); m.className = "meta";
+  m.textContent = new Date(item.answered_at).toLocaleString("ko-KR");
+  div.append(q, a, m);
+  return div;
+}
+
+async function load() {
+  const items = await (await fetch("/api/questions")).json();
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) list.innerHTML = '<div class="empty">아직 답변된 질문이 없어요.</div>';
+  items.forEach((it) => list.append(card(it)));
+}
+load();
+</script>
+</body>
+</html>

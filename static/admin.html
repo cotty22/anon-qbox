@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>질문함 관리자</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <h1>관리자</h1>
+  <p class="sub">받은 질문에 답변하면 공개 페이지에 올라갑니다. <a href="/">공개 페이지 보기 →</a></p>
+
+  <div id="login" class="card" hidden>
+    <input type="password" id="pw" placeholder="관리자 비밀번호">
+    <div class="row">
+      <span class="msg err" id="loginMsg"></span>
+      <button id="loginBtn">로그인</button>
+    </div>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="row" style="margin-bottom:14px">
+      <span class="count" id="summary"></span>
+      <button class="ghost" id="logout">로그아웃</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function load() {
+  // 쿠키에 로그인 토큰이 있으면 서버가 목록을 주고, 없으면 401(권한 없음)을 돌려줍니다.
+  const res = await fetch("/api/admin/questions");
+  if (res.status === 401) { $("login").hidden = false; $("panel").hidden = true; return; }
+  $("login").hidden = true; $("panel").hidden = false;
+  const items = await res.json();
+  const waiting = items.filter((i) => !i.answer).length;
+  $("summary").textContent = `전체 ${items.length}개 · 답변 대기 ${waiting}개`;
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) list.innerHTML = '<div class="empty">아직 받은 질문이 없어요.</div>';
+  items.forEach((it) => list.append(card(it)));
+}
+
+function card(item) {
+  const div = document.createElement("div");
+  div.className = "card";
+
+  const badge = document.createElement("span");
+  badge.className = item.answer ? "badge done" : "badge";
+  badge.textContent = item.answer ? "답변 완료" : "답변 대기";
+
+  const q = document.createElement("div"); q.className = "q"; q.textContent = item.content;
+
+  const ta = document.createElement("textarea");
+  ta.rows = 3; ta.value = item.answer || ""; ta.placeholder = "답변 쓰기";
+  ta.style.marginTop = "10px";
+
+  const save = document.createElement("button");
+  save.textContent = item.answer ? "답변 수정" : "답변 등록";
+  save.onclick = async () => {
+    if (!ta.value.trim()) return;
+    await fetch(`/api/admin/questions/${item.id}/answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: ta.value }),
+    });
+    load();
+  };
+
+  const del = document.createElement("button");
+  del.className = "ghost"; del.textContent = "삭제";
+  del.onclick = async () => {
+    if (!confirm("이 질문을 삭제할까요?")) return;
+    await fetch(`/api/admin/questions/${item.id}`, { method: "DELETE" });
+    load();
+  };
+
+  const meta = document.createElement("span"); meta.className = "meta";
+  meta.textContent = new Date(item.created_at).toLocaleString("ko-KR");
+
+  const row = document.createElement("div"); row.className = "row";
+  row.append(meta, document.createElement("span"), del, save);
+  row.children[1].style.flex = "1";
+
+  div.append(badge, q, ta, row);
+  return div;
+}
+
+$("loginBtn").onclick = async () => {
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: $("pw").value }),
+  });
+  if (res.ok) { $("pw").value = ""; $("loginMsg").textContent = ""; load(); }
+  else $("loginMsg").textContent = "비밀번호가 틀렸어요.";
+};
+$("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+
+$("logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); load(); };
+
+load();
+</script>
+</body>
+</html>

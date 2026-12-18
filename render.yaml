@@ -1,0 +1,15 @@
+# Render가 이 파일을 읽고 서버를 어떻게 만들지 결정합니다 ("Blueprint")
+services:
+  - type: web
+    name: anon-qbox
+    runtime: python
+    plan: free
+    # 1) 서버에 라이브러리 설치
+    buildCommand: pip install -r requirements.txt
+    # 2) 서버 실행 ($PORT는 Render가 정해 주는 포트 번호)
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false        # 배포할 때 Render 화면에서 직접 입력
+      - key: SECRET_KEY
+        generateValue: true  # Render가 무작위 값을 만들어 줌
